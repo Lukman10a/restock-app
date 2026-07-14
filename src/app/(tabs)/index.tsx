@@ -2,6 +2,7 @@ import { Colors, Fonts, Layout, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { DashboardData, getDashboard } from "@/services/receiptService";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ScrollView,
@@ -20,6 +21,7 @@ type MonthItem = {
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const router = useRouter();
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -185,13 +187,17 @@ export default function HomeScreen() {
       <View style={[styles.section, styles.lastSection]}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Recent Receipts</Text>
-          <TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/(tabs)/receipts")}>
             <Text style={styles.seeAll}>See all</Text>
           </TouchableOpacity>
         </View>
         {dashboard?.recentReceipts.map((receipt) => {
           return (
-            <View key={receipt._id} style={styles.receiptItem}>
+            <TouchableOpacity
+              key={receipt._id}
+              style={styles.receiptItem}
+              onPress={() => router.push(`/receipt/${receipt._id}`)}
+            >
               <View style={styles.receiptIcon} />
               <View style={styles.receiptDetails}>
                 <Text style={styles.receiptVendor}>{receipt.vendorName}</Text>
@@ -207,7 +213,7 @@ export default function HomeScreen() {
                   <Text style={styles.badgeTextSuccess}>{receipt.status}</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           );
         })}
       </View>
@@ -328,6 +334,7 @@ const styles = StyleSheet.create({
   },
 
   vendorsScroll: { paddingRight: Spacing.double },
+
   vendorChip: {
     flexDirection: "row",
     backgroundColor: Colors.card,

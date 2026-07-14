@@ -1,8 +1,11 @@
 import { Colors, Fonts, Layout, Spacing } from "@/constants/theme";
+import { getReceipts, Receipt } from "@/services/receiptService";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,59 +16,72 @@ import {
 
 const FILTERS = ["All", "Processed", "Pending", "Failed", "Edited"];
 
-const MOCK_RECEIPTS = [
-  {
-    id: "1",
-    vendor: "Whole Foods",
-    date: "Jun 12, 2026",
-    amount: "$45.00",
-    status: "Processed",
-  },
-  {
-    id: "2",
-    vendor: "Target",
-    date: "Jun 10, 2026",
-    amount: "$120.50",
-    status: "Pending",
-  },
-  {
-    id: "3",
-    vendor: "Starbucks",
-    date: "Jun 09, 2026",
-    amount: "$5.40",
-    status: "Failed",
-  },
-  {
-    id: "4",
-    vendor: "Amazon",
-    date: "Jun 05, 2026",
-    amount: "$89.99",
-    status: "Edited",
-  },
-];
-
 export default function ReceiptsScreen() {
   const [activeFilter, setActiveFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const router = useRouter();
 
-  const renderReceipt = ({ item }: any) => (
+  const loadReceipts = async (statusFilter = activeFilter, showLoadingIndicator = true) => {
+    if (showLoadingIndicator) setLoading(true);
+    try {
+      let apiStatus = statusFilter;
+      if (statusFilter === "Edited") {
+        apiStatus = "manually_edited";
+      }
+      const res = await getReceipts(apiStatus);
+      const list = Array.isArray(res) ? res : (res as any)?.data || [];
+      setReceipts(list);
+    } catch (err) {
+      console.error("Failed to load receipts", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReceipts(activeFilter);
+  }, [activeFilter]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    loadReceipts(activeFilter, false);
+  };
+
+  const filteredReceipts = receipts.filter((item) => {
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return true;
+    const vendorMatch = item.vendorName?.toLowerCase().includes(query);
+    const amountMatch = String(item.totalAmount ?? "").includes(query);
+    return vendorMatch || amountMatch;
+  });
+
+  const renderReceipt = ({ item }: { item: Receipt }) => (
     <TouchableOpacity
       style={styles.receiptCard}
       onPress={() => {
-        router.push(`/receipt/${item.id}`);
+        router.push(`/receipt/${item._id || item.id}`);
       }}
     >
       <View style={styles.thumbnail} />
       <View style={styles.details}>
-        <Text style={styles.vendor}>{item.vendor}</Text>
-        <Text style={styles.date}>{item.date}</Text>
+        <Text style={styles.vendor}>{item.vendorName || "Unknown Vendor"}</Text>
+        <Text style={styles.date}>
+          {item.purchaseDate
+            ? new Date(item.purchaseDate).toLocaleDateString()
+            : item.date || ""}
+        </Text>
       </View>
       <View style={styles.rightInfo}>
-        <Text style={styles.amount}>{item.amount}</Text>
+        <Text style={styles.amount}>
+          ${Number(item.totalAmount ?? 0).toFixed(2)}
+        </Text>
         <View style={[styles.badge, getBadgeStyle(item.status)]}>
           <Text style={[styles.badgeText, getBadgeTextStyle(item.status)]}>
-            {item.status}
+            {item.status === "manually_edited" ? "EDITED" : item.status.toUpperCase()}
           </Text>
         </View>
       </View>
@@ -73,14 +89,16 @@ export default function ReceiptsScreen() {
   );
 
   const getBadgeStyle = (status: string) => {
-    switch (status) {
-      case "Processed":
+    const s = status ? status.toLowerCase() : "";
+    switch (s) {
+      case "processed":
         return { backgroundColor: Colors.success + "20" };
-      case "Pending":
+      case "pending":
         return { backgroundColor: Colors.warning + "20" };
-      case "Failed":
+      case "failed":
         return { backgroundColor: "#FF3B3020" };
-      case "Edited":
+      case "manually_edited":
+      case "edited":
         return { backgroundColor: Colors.accent + "20" };
       default:
         return { backgroundColor: Colors.border };
@@ -88,14 +106,16 @@ export default function ReceiptsScreen() {
   };
 
   const getBadgeTextStyle = (status: string) => {
-    switch (status) {
-      case "Processed":
+    const s = status ? status.toLowerCase() : "";
+    switch (s) {
+      case "processed":
         return { color: Colors.success };
-      case "Pending":
+      case "pending":
         return { color: Colors.warning };
-      case "Failed":
+      case "failed":
         return { color: "#FF3B30" };
-      case "Edited":
+      case "manually_edited":
+      case "edited":
         return { color: Colors.accent };
       default:
         return { color: Colors.textSecondary };
@@ -106,7 +126,7 @@ export default function ReceiptsScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>My Receipts</Text>
-        <TouchableOpacity style={styles.filterIcon}>
+        <TouchableOpacity style={styles.filterIcon} onPress={() => router.push("/(tabs)/profile")}>
           <Text>⚙️</Text>
         </TouchableOpacity>
       </View>
@@ -149,30 +169,39 @@ export default function ReceiptsScreen() {
         </ScrollView>
       </View>
 
-      <FlatList
-        data={MOCK_RECEIPTS}
-        keyExtractor={(item) => item.id}
-        renderItem={renderReceipt}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={() => (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIcon}>
-              <Text style={{ fontSize: 40 }}>📥</Text>
+      {loading && filteredReceipts.length === 0 ? (
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <ActivityIndicator size="large" color={Colors.accent} />
+        </View>
+      ) : (
+        <FlatList
+          data={filteredReceipts}
+          keyExtractor={(item) => item._id || item.id || Math.random().toString()}
+          renderItem={renderReceipt}
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[Colors.accent]} />
+          }
+          ListEmptyComponent={() => (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIcon}>
+                <Text style={{ fontSize: 40 }}>📥</Text>
+              </View>
+              <Text style={styles.emptyTitle}>No receipts yet</Text>
+              <Text style={styles.emptySubtitle}>
+                Tap the scan button to add your first receipt
+              </Text>
+              <TouchableOpacity
+                style={styles.scanButton}
+                onPress={() => router.push("/(tabs)/scan")}
+              >
+                <Text style={styles.scanButtonText}>Scan a Receipt</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={styles.emptyTitle}>No receipts yet</Text>
-            <Text style={styles.emptySubtitle}>
-              Tap the scan button to add your first receipt
-            </Text>
-            <TouchableOpacity
-              style={styles.scanButton}
-              onPress={() => router.push("/(tabs)/scan")}
-            >
-              <Text style={styles.scanButtonText}>Scan a Receipt</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      />
+          )}
+        />
+      )}
     </View>
   );
 }

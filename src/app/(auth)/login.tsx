@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors, Fonts, Spacing, Layout } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -17,8 +17,11 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await login(email, password);
-    } catch {
-      // error is set in context
+    } catch (e: any) {
+      Alert.alert(
+        "Login Failed",
+        e.message ?? "Could not connect to server. Please try again.",
+      );
     } finally {
       setLoading(false);
     }

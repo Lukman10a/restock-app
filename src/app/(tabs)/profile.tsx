@@ -1,5 +1,6 @@
 import { Colors, Fonts, Layout, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { deleteAllReceipts } from "@/services/receiptService";
 import { useRouter } from "expo-router";
 import {
   Alert,
@@ -28,7 +29,18 @@ export default function ProfileScreen() {
       "Are you sure you want to delete all receipts? This action cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteAllReceipts();
+              Alert.alert("Success", "All receipts have been deleted.");
+            } catch (e: any) {
+              Alert.alert("Error", e.message ?? "Could not delete receipts");
+            }
+          },
+        },
       ],
     );
   };

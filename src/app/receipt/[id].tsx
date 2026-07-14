@@ -32,6 +32,7 @@ export default function ReceiptDetailScreen() {
   const [editDate, setEditDate] = useState("");
   const [editCurrency, setEditCurrency] = useState("");
   const [editTotal, setEditTotal] = useState("");
+  const [editItems, setEditItems] = useState<any[]>([]);
 
   useEffect(() => {
     loadReceipt();
@@ -46,6 +47,7 @@ export default function ReceiptDetailScreen() {
       setEditDate(data.date);
       setEditCurrency(data.currency ?? "USD");
       setEditTotal(String(data.totalAmount));
+      setEditItems(data.items ?? []);
     } catch (e: any) {
       Alert.alert("Error", e.message ?? "Could not load receipt");
     } finally {
@@ -53,17 +55,68 @@ export default function ReceiptDetailScreen() {
     }
   };
 
+  const startEditing = () => {
+    if (!receipt) return;
+    setEditVendor(receipt.vendorName);
+    setEditDate(receipt.date);
+    setEditCurrency(receipt.currency ?? "USD");
+    setEditTotal(String(receipt.totalAmount));
+    setEditItems(receipt.items ?? []);
+    setIsEditing(true);
+  };
+
+  const updateItemField = (index: number, field: string, val: string) => {
+    setEditItems((prev) => {
+      const copy = [...prev];
+      if (field === "qty") {
+        copy[index] = { ...copy[index], qty: parseInt(val) || 0 };
+      } else if (field === "price") {
+        copy[index] = { ...copy[index], price: parseFloat(val) || 0 };
+      } else {
+        copy[index] = { ...copy[index], name: val };
+      }
+      return copy;
+    });
+  };
+
+  const deleteItemRow = (index: number) => {
+    setEditItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const addItemRow = () => {
+    setEditItems((prev) => [
+      ...prev,
+      {
+        id: Math.random().toString(),
+        name: "",
+        qty: 1,
+        price: 0,
+      },
+    ]);
+  };
+
   const handleSave = async () => {
     if (!receipt) return;
     setSaving(true);
     try {
+      let parsedDate = editDate;
+      const dateObj = new Date(editDate);
+      if (!isNaN(dateObj.getTime())) {
+        parsedDate = dateObj.toISOString().split("T")[0];
+      }
+
       const updated = await updateReceipt(receipt._id, {
         vendorName: editVendor,
-        // purchaseDate: editDate,
+        purchaseDate: parsedDate,
         currency: editCurrency,
-        totalAmount: parseFloat(editTotal),
+        totalAmount: parseFloat(editTotal) || 0,
+        items: editItems.map((item) => ({
+          name: item.name || "Item",
+          quantity: Number(item.qty) || 0,
+          totalPrice: Number(item.price) || 0,
+        })) as any,
       });
-      setReceipt(updated);
+      loadReceipt();
       setIsEditing(false);
     } catch (e: any) {
       Alert.alert("Save failed", e.message);
@@ -175,9 +228,7 @@ export default function ReceiptDetailScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.manualButton}
-            onPress={() => {
-              setIsEditing(true);
-            }}
+            onPress={startEditing}
           >
             <Text style={styles.manualButtonText}>Enter Manually</Text>
           </TouchableOpacity>
@@ -212,7 +263,7 @@ export default function ReceiptDetailScreen() {
         ) : (
           <View style={styles.headerRight}>
             <TouchableOpacity
-              onPress={() => setIsEditing(true)}
+              onPress={startEditing}
               style={styles.iconAction}
             >
               <Ionicons name="pencil" size={24} color={Colors.textPrimary} />
@@ -301,36 +352,54 @@ export default function ReceiptDetailScreen() {
             </View>
           </View>
 
-          {receipt.items?.map((item) => (
+          {(isEditing ? editItems : receipt.items)?.map((item, index) => (
             <View key={item.id} style={styles.lineItem}>
               {isEditing ? (
                 <View style={styles.lineItemEditRow}>
                   <TextInput
                     style={[styles.editInput, { flex: 2, marginRight: 8 }]}
-                    defaultValue={item.name}
+                    value={item.name}
+                    onChangeText={(val) => updateItemField(index, "name", val)}
+                    placeholder="Item name"
                   />
                   <TextInput
                     style={[styles.editInput, { flex: 1, marginRight: 8 }]}
-                    defaultValue={String(item.qty)}
+                    value={String(item.qty)}
+                    onChangeText={(val) => updateItemField(index, "qty", val)}
                     keyboardType="numeric"
+                    placeholder="Qty"
                   />
                   <TextInput
                     style={[styles.editInput, { flex: 1 }]}
-                    defaultValue={String(item.price)}
+                    value={String(item.price)}
+                    onChangeText={(val) => updateItemField(index, "price", val)}
                     keyboardType="decimal-pad"
+                    placeholder="Price"
                   />
+                  <TouchableOpacity
+                    onPress={() => deleteItemRow(index)}
+                    style={{ justifyContent: "center", paddingLeft: 8 }}
+                  >
+                    <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+                  </TouchableOpacity>
                 </View>
               ) : (
                 <>
                   <Text style={styles.itemName}>
                     {item.qty}x {item.name}
                   </Text>
-                  <Text style={styles.itemPrice}>${item.price}</Text>
+                  <Text style={styles.itemPrice}>${Number(item.price ?? 0).toFixed(2)}</Text>
                 </>
               )}
             </View>
           ))}
-          {(!receipt.items || receipt.items.length === 0) && (
+          {isEditing && (
+            <TouchableOpacity style={styles.addItemButton} onPress={addItemRow}>
+              <Ionicons name="add-circle-outline" size={20} color={Colors.accent} />
+              <Text style={styles.addItemText}>Add Item</Text>
+            </TouchableOpacity>
+          )}
+          {(!isEditing && (!receipt.items || receipt.items.length === 0)) && (
             <Text style={styles.emptyItemsText}>
               No items detected · Tap edit to add manually
             </Text>
@@ -512,6 +581,23 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.border,
     width: 120,
     textAlign: "right",
+  },
+  addItemButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.base,
+    marginTop: Spacing.base,
+    borderWidth: 1,
+    borderColor: Colors.accent,
+    borderStyle: "dashed",
+    borderRadius: Layout.borderRadius,
+  },
+  addItemText: {
+    fontFamily: Fonts.bold,
+    fontSize: 16,
+    color: Colors.accent,
+    marginLeft: 8,
   },
 
   failedContainer: { justifyContent: "center" },

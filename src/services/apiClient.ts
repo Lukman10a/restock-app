@@ -1,6 +1,8 @@
 import * as SecureStore from "expo-secure-store";
 
-export const BASE_URL = "http://10.163.87.195:3000";
+export const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL ??
+  (() => { throw new Error("EXPO_PUBLIC_API_URL is not set. Create a .env file — see .env.example"); })();
 
 const TOKENS = {
   ACCESS: "accessToken",
