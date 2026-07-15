@@ -28,13 +28,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Rehydrate user from stored token on boot
   useEffect(() => {
     async function loadUser() {
+      console.log("[AuthContext] loadUser: checking stored session...");
       try {
         const stored = await SecureStore.getItemAsync("user");
-        if (stored) setUser(JSON.parse(stored));
-      } catch {
-        // ignore parse errors
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          console.log("[AuthContext] loadUser: found stored user =", parsed?.email);
+          setUser(parsed);
+        } else {
+          console.log("[AuthContext] loadUser: no stored user found");
+        }
+      } catch (e: any) {
+        console.error("[AuthContext] loadUser: error parsing stored user", e?.message ?? e);
       } finally {
         setIsLoading(false);
+        console.log("[AuthContext] loadUser: done");
       }
     }
     loadUser();
@@ -42,11 +50,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     setError(null);
+    console.log("[AuthContext] login: started for", email);
     try {
       const { user } = await apiLogin(email, password);
+      console.log("[AuthContext] login: apiLogin succeeded, user =", user);
       await SecureStore.setItemAsync("user", JSON.stringify(user));
       setUser(user);
+      console.log("[AuthContext] login: user set in state — auth complete");
     } catch (e: any) {
+      console.error("[AuthContext] login: FAILED →", e?.message ?? e);
       setError(e.message ?? "Login failed. Please try again.");
       throw e;
     }
@@ -54,12 +66,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signup = async (name: string, email: string, password: string) => {
     setError(null);
+    console.log("[AuthContext] signup: started for", email);
     try {
       const { user } = await apiSignup(name, email, password);
-
+      console.log("[AuthContext] signup: apiSignup succeeded, user =", user);
       await SecureStore.setItemAsync("user", JSON.stringify(user));
       setUser(user);
+      console.log("[AuthContext] signup: user set in state — auth complete");
     } catch (e: any) {
+      console.error("[AuthContext] signup: FAILED →", e?.message ?? e);
       setError(e.message ?? "Sign up failed. Please try again.");
       throw e;
     }
