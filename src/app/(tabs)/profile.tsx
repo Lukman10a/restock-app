@@ -14,9 +14,6 @@ import {
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
 
-  console.log(user);
-  // console.log("USER OBJECT:", JSON.stringify(user, null, 2));
-
   const router = useRouter();
 
   const handleLogout = () => {
@@ -54,7 +51,10 @@ export default function ProfileScreen() {
     destructive?: boolean;
     onPress?: () => void;
   }) => (
-    <TouchableOpacity style={styles.settingRow} onPress={onPress}>
+    <TouchableOpacity 
+      style={styles.settingRow} 
+      onPress={onPress || (() => Alert.alert("Coming Soon", "This feature will be available in a future update."))}
+    >
       <Text style={[styles.settingText, destructive && styles.destructiveText]}>
         {title}
       </Text>

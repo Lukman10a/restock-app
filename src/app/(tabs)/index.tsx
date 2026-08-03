@@ -2,8 +2,9 @@ import { Colors, Fonts, Layout, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { DashboardData, getDashboard } from "@/services/receiptService";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Image } from "expo-image";
 import {
   ScrollView,
   StyleSheet,
@@ -43,21 +44,24 @@ export default function HomeScreen() {
 
   const max = numericAmounts.length ? Math.max(...numericAmounts) : 1;
 
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        const now = new Date();
-        const data = await getDashboard(now.getFullYear(), now.getMonth() + 1);
-        setDashboard(data);
-      } catch (err) {
-        console.error("Failed to load dashboard", err);
-      } finally {
-        setLoading(false);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      async function loadDashboard() {
+        try {
+          const now = new Date();
+          const data = await getDashboard(now.getFullYear(), now.getMonth() + 1);
+          if (!cancelled) setDashboard(data);
+        } catch (err) {
+          console.error("Failed to load dashboard", err);
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
       }
-    }
-
-    loadDashboard();
-  }, []);
+      loadDashboard();
+      return () => { cancelled = true; };
+    }, []),
+  );
 
   const hour = new Date().getHours();
   const greeting =
@@ -106,14 +110,6 @@ export default function HomeScreen() {
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>Items Tracked</Text>
           <Text style={styles.statValue}>{dashboard?.itemsTracked ?? 0}</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>This Week</Text>
-          <Text style={styles.statValue}>
-            {dashboard?.weeklySpend
-              ? `$${dashboard.weeklySpend.toFixed(2)}`
-              : "$0.00"}
-          </Text>
         </View>
       </View>
 
@@ -198,16 +194,18 @@ export default function HomeScreen() {
               style={styles.receiptItem}
               onPress={() => router.push(`/receipt/${receipt._id}`)}
             >
-              <View style={styles.receiptIcon} />
+              {receipt.imageUrl ? (
+                <Image source={{ uri: receipt.imageUrl }} style={styles.receiptIcon} contentFit="cover" />
+              ) : (
+                <View style={styles.receiptIcon} />
+              )}
               <View style={styles.receiptDetails}>
-                <Text style={styles.receiptVendor}>{receipt.vendorName}</Text>
+                <Text style={styles.receiptVendor}>{receipt.vendorName || "Unknown Vendor"}</Text>
                 <Text style={styles.receiptDate}>{receipt.date}</Text>
               </View>
               <View style={styles.receiptRight}>
                 <Text style={styles.receiptAmount}>
-                  {/* ${receipt?.totalAmount?.toFixed(2)}$ */}$
-                  {Number(receipt.totalAmount ?? 0).toFixed(2)}
-                  {/* {Number(receipt.totalAmount ?? 0).toFixed(2)} */}
+                  ${Number(receipt.totalAmount ?? 0).toFixed(2)}
                 </Text>
                 <View style={styles.badgeSuccess}>
                   <Text style={styles.badgeTextSuccess}>{receipt.status}</Text>
@@ -382,6 +380,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: Colors.border,
     marginRight: Spacing.base,
+    overflow: "hidden",
   },
   receiptDetails: { flex: 1 },
   receiptVendor: {

@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { Colors, Fonts, Spacing, Layout } from '@/constants/theme';
 import { exportReceiptsAsCSV } from '@/services/exportService';
+import { getReceipts } from '@/services/receiptService';
 
 export default function ExportScreen() {
   const [activeDateFilter, setActiveDateFilter] = useState('This Month');
   const [activeStatus, setActiveStatus] = useState('All');
   const [loading, setLoading] = useState(false);
+  const [receiptCount, setReceiptCount] = useState<number | null>(null);
 
   const getDateRange = () => {
     const now = new Date();
@@ -28,6 +30,26 @@ export default function ExportScreen() {
     }
   };
 
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T00:00:00');
+    return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+  };
+
+  // Fetch receipt count when filters change
+  useEffect(() => {
+    async function fetchCount() {
+      try {
+        const statusParam = activeStatus === 'Manually Edited' ? 'manually_edited' : activeStatus === 'Processed' ? 'processed' : undefined;
+        const res = await getReceipts(statusParam);
+        const list = Array.isArray(res) ? res : (res as any)?.data || [];
+        setReceiptCount(list.length);
+      } catch {
+        setReceiptCount(null);
+      }
+    }
+    fetchCount();
+  }, [activeDateFilter, activeStatus]);
+
   const handleExport = async () => {
     setLoading(true);
     try {
@@ -41,6 +63,8 @@ export default function ExportScreen() {
     }
   };
 
+  const { startDate, endDate } = getDateRange();
+
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
@@ -52,11 +76,11 @@ export default function ExportScreen() {
         <View style={styles.datePickersRow}>
           <View style={styles.datePicker}>
             <Text style={styles.dateLabel}>From</Text>
-            <Text style={styles.dateValue}>Jun 01, 2026</Text>
+            <Text style={styles.dateValue}>{formatDate(startDate)}</Text>
           </View>
           <View style={styles.datePicker}>
             <Text style={styles.dateLabel}>To</Text>
-            <Text style={styles.dateValue}>Jun 30, 2026</Text>
+            <Text style={styles.dateValue}>{formatDate(endDate)}</Text>
           </View>
         </View>
         
@@ -89,7 +113,11 @@ export default function ExportScreen() {
       </View>
 
       <View style={styles.previewContainer}>
-        <Text style={styles.previewText}>12 receipts will be exported</Text>
+        <Text style={styles.previewText}>
+          {receiptCount !== null
+            ? `${receiptCount} receipt${receiptCount !== 1 ? 's' : ''} will be exported`
+            : 'Counting receipts...'}
+        </Text>
       </View>
 
       <View style={styles.footer}>

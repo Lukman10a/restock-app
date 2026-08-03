@@ -16,7 +16,7 @@ export default function LoginScreen() {
     if (!email || !password) return;
     setLoading(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
     } catch (e: any) {
       Alert.alert(
         "Login Failed",
@@ -68,7 +68,7 @@ export default function LoginScreen() {
               <Text style={styles.toggleText}>{showPassword ? 'Hide' : 'Show'}</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.forgotPassword}>
+          <TouchableOpacity style={styles.forgotPassword} onPress={() => Alert.alert("Coming Soon", "Password reset will be available soon.")}>
             <Text style={styles.forgotPasswordText}>Forgot password?</Text>
           </TouchableOpacity>
         </View>

@@ -48,27 +48,6 @@ export async function exportReceiptsAsCSV(
   });
 }
 
-// export async function uploadReceiptImage(imageUri: string): Promise<{ imageUrl: string; imagePublicId: string }> {
-//   const token = await getAccessToken();
-//   const formData = new FormData();
-
-//   formData.append('file', {
-//     uri: imageUri,
-//     name: 'receipt.jpg',
-//     type: 'image/jpeg',
-//   } as any);
-
-//   const res = await fetch(`${BASE_URL}/upload/receipt-image`, {
-//     method: 'POST',
-//     headers: {
-//       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-//     },
-//     body: formData,
-//   });
-
-//   if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-//   return res.json();
-// }
 
 export async function uploadReceiptImage(imageUri: string) {
   console.log("==== UPLOAD START ====");

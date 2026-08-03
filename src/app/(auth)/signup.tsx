@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors, Fonts, Spacing, Layout } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -17,9 +17,12 @@ export default function SignupScreen() {
     if (!name || !email || !password) return;
     setLoading(true);
     try {
-      await signup(name, email, password);
-    } catch {
-      // error is set in context
+      await signup(name.trim(), email.trim(), password);
+    } catch (e: any) {
+      Alert.alert(
+        "Sign Up Failed",
+        e.message ?? "Could not create account. Please try again.",
+      );
     } finally {
       setLoading(false);
     }

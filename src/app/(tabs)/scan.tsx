@@ -44,7 +44,6 @@ export default function ScanScreen() {
   const dismissError = useCallback(() => {
     setErrorModal({ visible: false, title: "", message: "" });
   }, []);
-  // const cameraRef = useRef<CameraView>(null);
   const cameraRef = useRef<any>(null);
 
   if (!permission) {
@@ -133,20 +132,9 @@ export default function ScanScreen() {
     setProcessingMessage("Capturing image...");
 
     try {
-      console.log("Taking picture...");
-
-      // const photo = await cameraRef.current.takePictureAsync({
-      //   quality: 0.8,
-      //   skipProcessing: true,
-      // });
-
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.7,
       });
-
-      console.log("PHOTO:", photo);
-
-      console.log("PHOTO RESULT:", photo);
 
       if (!photo?.uri) {
         throw new Error("Photo URI missing");
@@ -224,14 +212,6 @@ export default function ScanScreen() {
   return (
     <View style={styles.container}>
       {/* Live camera feed */}
-      {/* <CameraView
-        style={StyleSheet.absoluteFill}
-        facing="back"
-        enableTorch={flash}
-        ref={cameraRef}
-        onCameraReady={() => setIsCameraReady(true)}
-      /> */}
-
       <CameraView
         ref={cameraRef}
         style={StyleSheet.absoluteFill}

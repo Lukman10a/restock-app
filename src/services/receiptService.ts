@@ -42,8 +42,6 @@ export async function getDashboard(
   const query = month ? `year=${year}&month=${month}` : `year=${year}`;
   const data = await apiFetch(`/dashboard?${query}`);
 
-  console.log("RAW DASHBOARD:", JSON.stringify(data, null, 2));
-
   return {
     totalSpent: data.overview?.totalSpend ?? 0,
     receiptCount: data.overview?.receiptCount ?? 0,
@@ -73,14 +71,12 @@ export async function getDashboard(
 export async function getReceipts(status?: string): Promise<Receipt[]> {
   const query =
     status && status !== "All" ? `?status=${status.toLowerCase()}` : "";
-  return apiFetch(`/receipts${query}`);
+  const res = await apiFetch(`/receipts${query}`);
+  return Array.isArray(res) ? res : res?.data ?? [];
 }
 
 export async function getReceiptById(id: string): Promise<Receipt> {
   const data = await apiFetch(`/receipts/${id}`);
-
-  console.log("RECEIPT DATA:", data);
-  console.log(JSON.stringify(data, null, 2));
 
   return {
     _id: data._id,

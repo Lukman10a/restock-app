@@ -5,7 +5,9 @@ import {
   Receipt,
   reprocessReceipt,
   updateReceipt,
+  pollReceiptStatus,
 } from "@/services/receiptService";
+import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -151,11 +153,27 @@ export default function ReceiptDetailScreen() {
     if (!receipt) return;
     try {
       setLoading(true);
-      const updated = await reprocessReceipt(receipt._id);
+      const updated = await reprocessReceipt(receipt._id || (receipt as any).id);
       setReceipt(updated);
+      setLoading(false); // Stop loading, let the poll handle it in the background
+
+      pollReceiptStatus(
+        updated._id || (updated as any).id,
+        (doneReceipt) => {
+          setReceipt(doneReceipt);
+          setEditVendor(doneReceipt.vendorName);
+          setEditDate(doneReceipt.date);
+          setEditCurrency(doneReceipt.currency ?? "USD");
+          setEditTotal(String(doneReceipt.totalAmount));
+          setEditItems(doneReceipt.items ?? []);
+        },
+        (err) => {
+          Alert.alert("Reprocess check failed", err.message);
+          loadReceipt(); // fallback to reload
+        }
+      );
     } catch (e: any) {
       Alert.alert("Reprocess failed", e.message);
-    } finally {
       setLoading(false);
     }
   };
@@ -277,13 +295,17 @@ export default function ReceiptDetailScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.imageContainer}>
-          <View style={styles.mockImage}>
-            <Ionicons
-              name="receipt-outline"
-              size={40}
-              color={Colors.textSecondary}
-            />
-          </View>
+          {receipt.imageUrl ? (
+            <Image source={{ uri: receipt.imageUrl }} style={styles.mockImage} contentFit="cover" />
+          ) : (
+            <View style={styles.mockImage}>
+              <Ionicons
+                name="receipt-outline"
+                size={40}
+                color={Colors.textSecondary}
+              />
+            </View>
+          )}
           {!isEditing && (
             <View
               style={[

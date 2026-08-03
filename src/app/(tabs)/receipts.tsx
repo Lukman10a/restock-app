@@ -1,7 +1,8 @@
 import { Colors, Fonts, Layout, Spacing } from "@/constants/theme";
 import { getReceipts, Receipt } from "@/services/receiptService";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { Image } from "expo-image";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -42,9 +43,12 @@ export default function ReceiptsScreen() {
     }
   };
 
-  useEffect(() => {
-    loadReceipts(activeFilter);
-  }, [activeFilter]);
+  // Reload on filter change
+  useFocusEffect(
+    useCallback(() => {
+      loadReceipts(activeFilter);
+    }, [activeFilter]),
+  );
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -66,7 +70,11 @@ export default function ReceiptsScreen() {
         router.push(`/receipt/${item._id || item.id}`);
       }}
     >
-      <View style={styles.thumbnail} />
+      {item.imageUrl ? (
+        <Image source={{ uri: item.imageUrl }} style={styles.thumbnail} contentFit="cover" />
+      ) : (
+        <View style={[styles.thumbnail, { backgroundColor: Colors.border }]} />
+      )}
       <View style={styles.details}>
         <Text style={styles.vendor}>{item.vendorName || "Unknown Vendor"}</Text>
         <Text style={styles.date}>
@@ -276,6 +284,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: Colors.border,
     marginRight: Spacing.base,
+    overflow: "hidden",
   },
   details: { flex: 1 },
   vendor: {
