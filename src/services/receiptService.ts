@@ -146,9 +146,11 @@ export async function createReceipt(
 export async function pollReceiptStatus(
   id: string,
   onDone: (r: Receipt) => void,
+  onError?: (err: Error) => void,
 ): Promise<void> {
   if (!id) {
     console.error("pollReceiptStatus called without id");
+    onError?.(new Error("Receipt ID is missing"));
     return;
   }
 
@@ -173,6 +175,7 @@ export async function pollReceiptStatus(
       console.error("POLL ERROR", err);
 
       clearInterval(interval);
+      onError?.(err instanceof Error ? err : new Error("Failed to check receipt status"));
     }
   }, 2000);
 }

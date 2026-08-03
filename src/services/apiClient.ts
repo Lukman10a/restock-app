@@ -34,6 +34,10 @@ export async function apiFetch(
   options: RequestInit = {},
   retry = true,
 ): Promise<any> {
+  const method = options.method ?? "GET";
+  console.log(`[API] ${method} ${path}`);
+  if (options.body) console.log(`[API] Body:`, options.body);
+
   const token = await getAccessToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -41,29 +45,41 @@ export async function apiFetch(
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  try {
+    const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+    console.log(`[API] ${method} ${path} → ${res.status}`);
 
-  // Handle token refresh on 401
-  if (res.status === 401 && retry) {
-    const refreshed = await refreshTokens();
-    if (refreshed) {
-      return apiFetch(path, options, false);
+    // Handle token refresh on 401
+    if (res.status === 401 && retry) {
+      console.log(`[API] 401 on ${path} — attempting token refresh`);
+      const refreshed = await refreshTokens();
+      if (refreshed) {
+        console.log(`[API] Token refreshed — retrying ${path}`);
+        return apiFetch(path, options, false);
+      }
+      // Could not refresh — caller must handle
+      throw new Error("SESSION_EXPIRED");
     }
-    // Could not refresh — caller must handle
-    throw new Error("SESSION_EXPIRED");
-  }
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body?.message ?? `API error ${res.status}`);
-  }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      console.error(`[API] ERROR ${method} ${path}:`, body);
+      throw new Error(body?.message ?? `API error ${res.status}`);
+    }
 
-  const contentType = res.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    return res.json();
+    const contentType = res.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      const data = await res.json();
+      console.log(`[API] ${method} ${path} response:`, JSON.stringify(data).slice(0, 500));
+      return data;
+    }
+    // For binary responses (CSV)
+    console.log(`[API] ${method} ${path} → binary response`);
+    return res.blob();
+  } catch (err) {
+    console.error(`[API] FETCH FAILED ${method} ${path}:`, err);
+    throw err;
   }
-  // For binary responses (CSV)
-  return res.blob();
 }
 
 // ---------- Multipart Upload ----------
@@ -71,21 +87,31 @@ export async function apiUpload(
   path: string,
   formData: FormData,
 ): Promise<any> {
+  console.log(`[API] UPLOAD POST ${path}`);
   const token = await getAccessToken();
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: "POST",
-    headers,
-    body: formData,
-  });
+  try {
+    const res = await fetch(`${BASE_URL}${path}`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    console.log(`[API] UPLOAD POST ${path} → ${res.status}`);
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body?.message ?? `Upload error ${res.status}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      console.error(`[API] UPLOAD ERROR ${path}:`, body);
+      throw new Error(body?.message ?? `Upload error ${res.status}`);
+    }
+    const data = await res.json();
+    console.log(`[API] UPLOAD POST ${path} response:`, data);
+    return data;
+  } catch (err) {
+    console.error(`[API] UPLOAD FAILED ${path}:`, err);
+    throw err;
   }
-  return res.json();
 }
 
 // ---------- Token Refresh ----------

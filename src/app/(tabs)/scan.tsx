@@ -1,11 +1,12 @@
 import { Colors, Fonts, Spacing } from "@/constants/theme";
+import ErrorModal from "@/components/ui/error-modal";
 import { uploadReceiptImage } from "@/services/exportService";
 import { createReceipt, pollReceiptStatus } from "@/services/receiptService";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,7 +26,24 @@ export default function ScanScreen() {
   );
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [errorModal, setErrorModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    retryAction?: () => void;
+  }>({ visible: false, title: "", message: "" });
   const router = useRouter();
+
+  const showError = useCallback(
+    (title: string, message: string, retryAction?: () => void) => {
+      setErrorModal({ visible: true, title, message, retryAction });
+    },
+    [],
+  );
+
+  const dismissError = useCallback(() => {
+    setErrorModal({ visible: false, title: "", message: "" });
+  }, []);
   // const cameraRef = useRef<CameraView>(null);
   const cameraRef = useRef<any>(null);
 
@@ -67,16 +85,32 @@ export default function ScanScreen() {
       // 3. Poll until OCR finishes
       setProcessingMessage("Reading your receipt...");
 
-      pollReceiptStatus(receiptId!, (done) => {
-        setIsProcessing(false);
-        router.push(`/receipt/${done._id || done.id}`);
-      });
+      pollReceiptStatus(
+        receiptId!,
+        (done) => {
+          setIsProcessing(false);
+          router.push(`/receipt/${done._id || done.id}`);
+        },
+        (err) => {
+          setIsProcessing(false);
+          showError(
+            "Processing Failed",
+            "Something went wrong while reading your receipt. Please try again.",
+            () => {
+              dismissError();
+              setIsProcessing(true);
+              setProcessingMessage("Retrying...");
+              processImageUri(uri);
+            },
+          );
+        },
+      );
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Something went wrong";
       console.error("PROCESS ERROR:", err);
       setIsProcessing(false);
-      Alert.alert("Scan failed", message);
+      showError("Scan Failed", message);
     }
   };
 
@@ -126,8 +160,8 @@ export default function ScanScreen() {
 
       setIsProcessing(false);
 
-      Alert.alert(
-        "Scan failed",
+      showError(
+        "Capture Failed",
         err instanceof Error ? err.message : "Failed to capture image",
       );
     }
@@ -172,6 +206,16 @@ export default function ScanScreen() {
         <Text style={styles.processingSubtitle}>
           This usually takes a few seconds
         </Text>
+        <ErrorModal
+          visible={errorModal.visible}
+          title={errorModal.title}
+          message={errorModal.message}
+          onRetry={errorModal.retryAction}
+          onDismiss={() => {
+            dismissError();
+            setIsProcessing(false);
+          }}
+        />
       </View>
     );
   }
@@ -255,6 +299,13 @@ export default function ScanScreen() {
           </View>
         </View>
       </View>
+      <ErrorModal
+        visible={errorModal.visible}
+        title={errorModal.title}
+        message={errorModal.message}
+        onRetry={errorModal.retryAction}
+        onDismiss={dismissError}
+      />
     </View>
   );
 }
