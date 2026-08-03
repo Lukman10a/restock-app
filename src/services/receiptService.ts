@@ -42,7 +42,7 @@ export async function getDashboard(
   const query = month ? `year=${year}&month=${month}` : `year=${year}`;
   const data = await apiFetch(`/dashboard?${query}`);
 
-  // console.log("RAW DASHBOARD:", data);
+  console.log("RAW DASHBOARD:", JSON.stringify(data, null, 2));
 
   return {
     totalSpent: data.overview?.totalSpend ?? 0,
