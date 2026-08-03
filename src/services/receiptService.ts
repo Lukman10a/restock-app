@@ -152,9 +152,14 @@ export async function pollReceiptStatus(
 
   console.log("Polling receipt", id);
 
+  let errorCount = 0;
+
   const interval = setInterval(async () => {
     try {
       const receipt = await getReceiptById(id);
+      
+      // Reset error count on success
+      errorCount = 0;
 
       console.log("Receipt status:", receipt.status);
 
@@ -164,14 +169,17 @@ export async function pollReceiptStatus(
         receipt.status === "manually_edited"
       ) {
         clearInterval(interval);
-
         onDone(receipt);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("POLL ERROR", err);
+      errorCount++;
 
-      clearInterval(interval);
-      onError?.(err instanceof Error ? err : new Error("Failed to check receipt status"));
+      // Only abort if we fail 3 times consecutively
+      if (errorCount >= 3) {
+        clearInterval(interval);
+        onError?.(err instanceof Error ? err : new Error("Failed to check receipt status"));
+      }
     }
   }, 2000);
 }

@@ -1,5 +1,5 @@
 import axios from "axios";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { BASE_URL, getAccessToken } from "./apiClient";
 
@@ -23,16 +23,20 @@ export async function exportReceiptsAsCSV(
   const downloadUrl = `${BASE_URL}/export/receipts/csv?${query}`;
 
   // Download to a local file
-  // const localUri = `${FileSystem.cacheDirectory}restock_export_${Date.now()}.csv`;
-  const localUri =
-    FileSystem.Paths.cache.uri + `restock_export_${Date.now()}.csv`;
+  const localUri = `${FileSystem.cacheDirectory}restock_export_${Date.now()}.csv`;
 
   const result = await FileSystem.downloadAsync(downloadUrl, localUri, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
   if (result.status !== 200) {
-    throw new Error("Failed to download export file");
+    let errorMsg = "Failed to download export file";
+    try {
+      const body = await FileSystem.readAsStringAsync(result.uri);
+      const parsed = JSON.parse(body);
+      if (parsed.message) errorMsg = parsed.message;
+    } catch (e) {}
+    throw new Error(errorMsg);
   }
 
   // Open native share sheet

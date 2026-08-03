@@ -1,14 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Colors, Fonts, Spacing, Layout } from '@/constants/theme';
 import { exportReceiptsAsCSV } from '@/services/exportService';
 import { getReceipts } from '@/services/receiptService';
+import ErrorModal from "@/components/ui/error-modal";
 
 export default function ExportScreen() {
   const [activeDateFilter, setActiveDateFilter] = useState('This Month');
   const [activeStatus, setActiveStatus] = useState('All');
   const [loading, setLoading] = useState(false);
   const [receiptCount, setReceiptCount] = useState<number | null>(null);
+  const [errorModal, setErrorModal] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+  }>({ visible: false, title: "", message: "" });
 
   const getDateRange = () => {
     const now = new Date();
@@ -57,7 +63,11 @@ export default function ExportScreen() {
       const status = activeStatus === 'Manually Edited' ? 'edited' : activeStatus === 'Processed' ? 'processed' : 'all';
       await exportReceiptsAsCSV({ startDate, endDate, status: status as any });
     } catch (err: any) {
-      Alert.alert('Export failed', err.message ?? 'Please try again.');
+      setErrorModal({
+        visible: true,
+        title: 'Export Failed',
+        message: err.message ?? 'Please try again.',
+      });
     } finally {
       setLoading(false);
     }
@@ -129,6 +139,13 @@ export default function ExportScreen() {
         </TouchableOpacity>
         <Text style={styles.footerSubtext}>Compatible with QuickBooks, Xero, Excel & more</Text>
       </View>
+
+      <ErrorModal
+        visible={errorModal.visible}
+        title={errorModal.title}
+        message={errorModal.message}
+        onDismiss={() => setErrorModal({ visible: false, title: "", message: "" })}
+      />
     </ScrollView>
   );
 }
